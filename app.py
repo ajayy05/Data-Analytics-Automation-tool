@@ -364,13 +364,17 @@ elif page == "Data Cleaing":
             )
 elif page=="Data Visulization":
     st.subheader("📊 Dynamic Visulization Charts")
-    if "Cleaned_data" in st.session_state:
-        df = st.session_state["Cleaned_data"].copy()
-        st.success("Using Cleaned Data")
+  if "cleaned_data" in st.session_state:
 
-    else:
-        df = None
-        st.warning("Please clean the data first from Data Cleaning page.")
+    df = st.session_state["cleaned_data"].copy()
+
+    st.success("Using Cleaned Data")
+
+else:
+
+    df = None
+
+    st.warning("Please clean the data first from Data Cleaning page.")
     if df is not None:
         if df.empty:
             st.warning("The selected dataset is empty")

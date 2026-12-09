@@ -6,15 +6,15 @@ import seaborn as sn
 import io 
 import zipfile 
 st.set_page_config(
-    page_title="Data Analytics & Data Science Automation Tool",
+    page_title="Data Analytics  Automation Tool",
     page_icon="📈",
     layout="wide"
 )
-st.title("Data Analytics & Data Science Automation Tool")
+st.title("Data Analytics  Automation Tool")
 st.write('Import, Clean, Analyze, & Forecasting, Generate Report, Business Idea Plan')
 st.divider()
 st.sidebar.title("Navigation")
-page=st.sidebar.selectbox("Choose Service",["Home","Data Import","Data Cleaing","Data Visulization","Business Insights","Forecasting","Reports"])
+page=st.sidebar.selectbox("Choose Service",["Home","Data Import","Data Cleaing","Data Visulization","Forecasting","Reports"])
 
 if page=="Home":
 
@@ -91,7 +91,7 @@ elif page=="Data Import":
             col3.metric('Missing',df.isnull().sum().sum())
             col4.metric('Duplicates',df.duplicated().sum().sum())
             st.subheader("Data Preview")
-            st.dataframe(df.head(10),use_container_width="stretch")
+            st.dataframe(df.head(10),width="stretch")
             st.subheader("Columns Information")
             st.write(df.dtypes.astype(str))
             st.session_state["raw_data"]=df
@@ -110,72 +110,65 @@ elif page=="Data Import":
                col3.metric('Missing',df.isnull().sum().sum())
                col4.metric('Duplicates',df.duplicated().sum().sum())
                st.subheader("Data Preview")
-               st.dataframe(df.head(10),use_container_width="stretch")
+               st.dataframe(df.head(10),width="stretch")
                st.subheader("Columns Information")
                st.write(df.dtypes.astype(str))
                st.session_state["raw_data"]=df
             except Exception as e:
                 st.error(f"Unable to read CSV file:{e}")
-   elif source=='MySQL Database':
+   elif source == "MySQL Database":
         st.subheader("Connect To MySQL")
-        host=st.text_input('Host',value='localhost')
-        port=st.number_input("Port",min_value=1)
-        user=st.text_input("Username",value="root")
-        password=st.text_input("Password",type="password")  
-        database=st.text_input("Database Name")          
-        if st.button("Connect to MySQL"):
+        host = st.text_input("Host", value="localhost")
+        port = st.number_input("Port", min_value=1, max_value=65535, value=3306, step=1)
+        user = st.text_input("Username", value="root")
+        password = st.text_input("Password", type="password")
+        database = st.text_input("Database Name")
+
+        if st.button("Connect to MySQL", key="connect_mysql"):
             try:
-                conn=mysql.connector.connect(
-                    host=host,
-                    port=port,
-                    user=user,
-                    password=password,
-                    database=database
-                )       
-                cursor=conn.cursor()
+                config = {
+                    "host": host,
+                    "port": int(port),
+                    "user": user,
+                    "password": password,
+                    "database": database,
+                }
+                conn = mysql.connector.connect(**config)
+                cursor = conn.cursor()
                 cursor.execute("SHOW TABLES")
-                tables=[row[0] for row in cursor.fetchall()]
+                tables = [row[0] for row in cursor.fetchall()]
                 cursor.close()
                 conn.close()
-                st.session_state["Mysql_config"]={
-                    'host':host,
-                    'port':int(port),
-                    'user':user,
-                    'password':password,
-                    'database':database
-                }
-                st.session_state["mysql_config"]=tables
-                st.success("MySQL Connected Successfully")
-                if tables:
-                    st.write("Avaible Tables")
-                    st.write(tables)
-                selected_table = st.selectbox(
-                "Select Table to Load",tables
-                )
-                if st.button("Load table Data"):
-                    config=st.session_state['mysql_config']
-                    try:
-                        conn=mysql.connector.connect(
-                            host=config['host'],
-                            port=config['port'],
-                            user=config['user'],
-                            password=config['password'],
-                            database=config['database']
-                        )
-                        safe_table = "`"+ selected_table.replace('`','``')+ "`"
-                        query = f"Select * from {safe_table}"
-                        df=pd.read_sql(query,conn)
-                        
 
-                        conn.close()
-                    except Exception as e:
-                        st.write(f"Unable to load:{e}")    
-                else:
-                      print("no find any file")  
+                st.session_state["mysql_connection_config"] = config
+                st.session_state["mysql_tables"] = tables
+                st.success("MySQL Connected Successfully")
+            except mysql.connector.Error as e:
+                st.error(f"MySQL connection failed: {e}")
             except Exception as e:
-                  st.write(f'Connection Failed:{e}')
-            except mysql.connector.Error as e:  
-                st.error(f"mysql connectyion failed;{e}")
+                st.error(f"Unable to connect to MySQL: {e}")
+
+        saved_tables = st.session_state.get("mysql_tables", [])
+        saved_config = st.session_state.get("mysql_connection_config")
+
+        if saved_config and saved_tables:
+            selected_table = st.selectbox("Select Table to Load", saved_tables)
+            if st.button("Load Table Data", key="load_mysql_table"):
+                conn = None
+                try:
+                    conn = mysql.connector.connect(**saved_config)
+                    safe_table = "`" + selected_table.replace("`", "``") + "`"
+                    df = pd.read_sql(f"SELECT * FROM {safe_table}", conn)
+                    st.session_state["raw_data"] = df
+                    st.success(f"Loaded table: {selected_table}")
+                    st.dataframe(df.head(10), width="stretch")
+                except Exception as e:
+                    st.error(f"Unable to load table data: {e}")
+                finally:
+                    if conn is not None and conn.is_connected():
+                        conn.close()
+        elif saved_config and not saved_tables:
+            st.info("Connected successfully, but no tables were found in this database.")
 
 elif page == "Data Cleaing":
 
@@ -362,19 +355,23 @@ elif page == "Data Cleaing":
                 cleaned_df.head(20),
                 width="stretch"
             )
+            st.download_button(
+    "📥 Download Insights",
+    data=report.to_csv(index=False).encode("utf-8-sig"),
+    file_name="business_insights_report.csv",
+    mime="text/csv",
+    key="business_insight_download"
+)
+            
 elif page=="Data Visulization":
     st.subheader("📊 Dynamic Visulization Charts")
-  if "cleaned_data" in st.session_state:
+    if "cleaned_data" in st.session_state:
+        df = st.session_state["cleaned_data"].copy()
+        st.success("Using Cleaned Data")
 
-    df = st.session_state["cleaned_data"].copy()
-
-    st.success("Using Cleaned Data")
-
-else:
-
-    df = None
-
-    st.warning("Please clean the data first from Data Cleaning page.")
+    else:
+        df = None
+        st.warning("Please clean the data first from Data Cleaning page.")
     if df is not None:
         if df.empty:
             st.warning("The selected dataset is empty")
@@ -382,7 +379,7 @@ else:
             st.warning("The data set has no columns")
         else:
             st.write("Dataset Preview")
-            st.dataframe(df,width="content")
+            st.dataframe(df,width="stretch")
             chart_type =['Line Chart','Bar Chart','Horizental Bar Chart','Pie Chart','Donut Chart','Scatter Chart','Area Chart','Step Chart'
                          ,'Heatmap',"Stem Chart"]
             chart_type = st.selectbox("Select Chart Type",chart_type)
@@ -478,63 +475,6 @@ else:
                         ax.set_ylabel(x_column) 
                         fig.tight_layout() 
                         st.pyplot(fig) 
-
-                    elif chart_type =='Area Chart':
-                        
-                        fig,ax = plt.subplots(figsize=(6,4))
-                        ax.fill_between( range(len(chart_data)), chart_data.values, alpha=0.4 )
-                        ax.plot( range(len(chart_data)), chart_data.values, marker="o", linewidth=2 )
-                        ax.set_xticks(range(len(chart_data))) 
-                        ax.set_xticklabels( chart_data.index.astype(str), rotation=45, ha="right" )
-                        ax.set_title(f"{aggregation} {y_column} by {x_column}") 
-                        ax.set_xlabel(y_column) 
-                        ax.set_ylabel(x_column) 
-                        ax.grid(True, alpha=0.3)
-                        fig.tight_layout() 
-                        st.pyplot(fig) 
-                    elif chart_type =='Step Chart':
-                        
-                        fig, ax = plt.subplots(figsize=(6,4)) 
-                        x = range(len(chart_data)) 
-                        y = chart_data.values 
-                        ax.step(x, y, where="mid", linewidth=2) 
-                        ax.plot(x, y, "o", markersize=5) 
-                        ax.set_xticks(list(x)) 
-                        ax.set_xticklabels( chart_data.index.astype(str), rotation=45, ha="right" ) 
-                        ax.set_title(f"{aggregation} {y_column} by {x_column}") 
-                        ax.set_xlabel(x_column) 
-                        ax.set_ylabel(y_column) 
-                        ax.grid(True, alpha=0.3) 
-                        fig.tight_layout() 
-            
-                        st.pyplot(fig)
-                
-                    elif chart_type =='Stem Chart':
-                        
-                        fig, ax = plt.subplots(figsize=(6,4)) 
-                        x = range(len(chart_data)) 
-                        y = chart_data.values 
-                        ax.stem(x, y, markerfmt='*',linefmt='--',basefmt='-') 
-                        ax.plot(x, y, "o", markersize=5) 
-                        ax.set_xticks(list(x)) 
-                        ax.set_xticklabels( chart_data.index.astype(str), rotation=45, ha="right" ) 
-                        ax.set_title(f"{aggregation} {y_column} by {x_column}") 
-                        ax.set_xlabel(x_column) 
-                        ax.set_ylabel(y_column) 
-                        ax.grid(True, alpha=0.3) 
-                        fig.tight_layout() 
-
-                    elif chart_type =='Heatmap':
-                        numeric_df = df.select_dtypes(include="number")
-                        if numeric_df.empty or len(numeric_df.columns) < 2: 
-                            st.error("For Heatmap Minimum Select  Two  Numrics columns") 
-                        else: 
-                            corr = numeric_df.corr()
-                        fig, ax = plt.subplots(figsize=(10, 6)) 
-                        sn.heatmap( corr, annot=True, cmap="coolwarm", fmt=".2f", linewidths=0.5, ax=ax )
-                        ax.set_title("Correlation Heatmap") 
-                        fig.tight_layout() 
-                        st.pyplot(fig)
                     if "fig" in locals():
 
                         chart_buffer = io.BytesIO()
@@ -567,174 +507,7 @@ else:
  
                 except Exception as e:
                     st.error(f"{e}")
-elif page == "Business Insights":
-
-    st.header("💡 Business Insights & Recommendations")
-
-    st.write(
-        "This module analyzes the dataset to identify important "
-        "business patterns, performance trends, and opportunities "
-        "for improvement. It generates data-driven insights to "
-        "support better business decision-making."
-    )
-
-    st.divider()
-
-    df = st.session_state.get(
-        "cleaned_data",
-        st.session_state.get("raw_data")
-    )
-
-    if df is not None and not df.empty:
-
-        numeric_columns = df.select_dtypes(
-            include="number"
-        ).columns.tolist()
-
-        categorical_columns = df.select_dtypes(
-            include=["object", "string", "category"]
-        ).columns.tolist()
-
-        col1, col2, col3 = st.columns(3)
-
-        col1.metric("Total Records", len(df))
-        col2.metric("Total Columns", len(df.columns))
-        col3.metric(
-            "Missing Values",
-            int(df.isna().sum().sum())
-        )
-
-        st.subheader("📈 Numerical Summary")
-
-        if numeric_columns:
-
-            st.dataframe(
-                df[numeric_columns].describe().round(2),
-                width="content"
-            )
-
-            selected_metric = st.selectbox(
-                "Choose a Numeric Column",
-                numeric_columns,
-                key="business_metric"
-            )
-
-            series = df[selected_metric].dropna()
-
-            if not series.empty:
-
-                st.write(f"**Average:** {series.mean():.2f}")
-                st.write(f"**Maximum:** {series.max():.2f}")
-                st.write(f"**Minimum:** {series.min():.2f}")
-                st.write(f"**Median:** {series.median():.2f}")
-
-                st.subheader("🔍 Automatic Insights")
-
-                st.write(
-                    f"- The average value of "
-                    f"**{selected_metric}** is "
-                    f"**{series.mean():.2f}**."
-                )
-
-                st.write(
-                    f"- The maximum value is "
-                    f"**{series.max():.2f}**."
-                )
-
-                st.write(
-                    f"- The minimum value is "
-                    f"**{series.min():.2f}**."
-                )
-
-                if series.nunique() > 1:
-
-                    if series.max() > 0:
-                        max_rows = df[
-                            df[selected_metric] == series.max()
-                        ]
-
-                        st.write(
-                            f"- The highest value occurs in "
-                            f"{len(max_rows)} record(s)."
-                        )
-
-        else:
-            st.info("Dataset mein numeric columns nahi hain.")
-
-        if categorical_columns:
-
-            st.subheader("🏷️ Category Analysis")
-
-            selected_category = st.selectbox(
-                "Choose a Category Column",
-                categorical_columns,
-                key="business_category"
-            )
-
-            category_counts = (
-                df[selected_category]
-                .fillna("Missing")
-                .astype(str)
-                .value_counts()
-                .head(10)
-                .rename_axis("Category")
-                .reset_index(name="Count")
-            )
-
-            st.dataframe(
-                category_counts,
-                width="content"
-            )
-
-            import plotly.express as px
-
-            fig = px.bar(
-                category_counts,
-                x="Category",
-                y="Count",
-                title=f"Top Categories in {selected_category}"
-            )
-
-            st.plotly_chart(fig, width="content")
-
-            if not category_counts.empty:
-
-                top_category = category_counts.iloc[0]["Category"]
-                top_count = category_counts.iloc[0]["Count"]
-
-                st.success(
-                    f"Most frequent category: {top_category} "
-                    f"({top_count} records)"
-                )
-
-        st.subheader("✅ Recommendations")
-
-        st.write(
-            "1. Review missing values and duplicate records "
-            "before making business decisions."
-        )
-
-        st.write(
-            "2. Investigate unusually high or low numeric values "
-            "to identify possible outliers."
-        )
-
-        st.write(
-            "3. Compare category-wise performance to find "
-            "areas that may need improvement."
-        )
-
-        st.caption(
-            "Note: Recommendations are general and depend on "
-            "the columns and quality of the uploaded dataset."
-        )
-
-    else:
-        st.info(
-            "Business Insights generate karne ke liye "
-            "pehle dataset import karo."
-        )
-
+        
 elif page == "Forecasting":
 
     import numpy as np
@@ -746,11 +519,11 @@ elif page == "Forecasting":
     st.write("Forecast future values using Moving Average.")
 
     # Check data availability
-    if "Cleaned_data" in st.session_state:
-        df = st.session_state["Cleaned_data"].copy()
+    if "cleaned_data" in st.session_state:
+        df = st.session_state["cleaned_data"].copy()
 
-    elif "row_data" in st.session_state:
-        df = st.session_state["row_data"].copy()
+    elif "raw_data" in st.session_state:
+        df = st.session_state["raw_data"].copy()
 
     else:
         st.warning("Please import your dataset first.")
@@ -856,7 +629,7 @@ elif page == "Forecasting":
 
             st.dataframe(
                 forecast_df,
-                width="content"
+                width="stretch"
             )
 
             # Chart periods
@@ -977,8 +750,8 @@ elif page == "Reports":
     st.divider()
 
     # GET DATA
-    raw_df = st.session_state.get("row_data")
-    cleaned_df = st.session_state.get("Cleaned_data")
+    raw_df = st.session_state.get("raw_data")
+    cleaned_df = st.session_state.get("cleaned_data")
 
     if raw_df is None:
         st.warning("Please import your dataset first.")
@@ -1001,7 +774,7 @@ elif page == "Reports":
         col4.metric("Duplicate Rows", int(df.duplicated().sum()))
 
         st.subheader("Dataset Preview")
-        st.dataframe(df.head(10), width="content")
+        st.dataframe(df.head(10), width="stretch")
 
         # Download current dataset
         st.download_button(
@@ -1082,7 +855,7 @@ elif page == "Reports":
 
             st.dataframe(
                 cleaning_report,
-                width="content"
+                width="stretch"
             )
 
             st.download_button(
@@ -1136,7 +909,7 @@ elif page == "Reports":
 
             st.image(
                 viz_png,
-                width="content"
+                width="stretch"
             )
 
             st.download_button(
@@ -1162,6 +935,10 @@ elif page == "Reports":
                 "Generate a chart on the Data Visulization page first. "
                 "The chart must be saved in session state to appear here."
             )
+            
+      
+       
+            
 
         # =====================================
         # 4. FORECASTING REPORT
@@ -1193,7 +970,7 @@ elif page == "Reports":
 
             st.dataframe(
                 forecast_df,
-                width="content"
+                width="stretch"
             )
 
             st.download_button(
@@ -1212,7 +989,7 @@ elif page == "Reports":
 
                 st.image(
                     forecast_png,
-                    use_container_width="content"
+                    width="content"
                 )
 
                 st.download_button(
@@ -1244,7 +1021,7 @@ elif page == "Reports":
 
             st.dataframe(
                 summary,
-                use_container_width="content"
+                width="content"
             )
 
             st.download_button(
@@ -1342,78 +1119,78 @@ elif page == "Reports":
 
         st.divider()
         st.header("7. 📦 Download Complete ZIP Report")
-
+        
         zip_buffer = io.BytesIO()
-
+        
         with zipfile.ZipFile(
-            zip_buffer,
-            mode="w",
-            compression=zipfile.ZIP_DEFLATED
-        ) as archive:
-
-            archive.writestr(
-                "original_data.csv",
-                raw_df.to_csv(index=False)
-            )
-
-            archive.writestr(
-                "current_data.csv",
-                df.to_csv(index=False)
-            )
-
-            if cleaned_df is not None:
-
-                archive.writestr(
-                    "cleaned_data.csv",
-                    cleaned_df.to_csv(index=False)
-                )
-
-                archive.writestr(
-                    "cleaning_report.csv",
-                    cleaning_report.to_csv(index=False)
-                )
-
-            if not numeric_df.empty:
-
-                archive.writestr(
-                    "numeric_summary.csv",
-                    numeric_df.describe().round(2).to_csv()
-                )
-
-            if viz_png is not None:
-
-                archive.writestr(
-                    "visualization_chart.png",
-                    viz_png
-                )
-
-            if viz_csv is not None:
-
-                archive.writestr(
-                    "visualization_data.csv",
-                    viz_csv
-                )
-
-            if forecast_df is not None:
-
-                archive.writestr(
-                    "forecast_results.csv",
-                    forecast_df.to_csv(index=False)
-                )
-
-            if forecast_png is not None:
-
-                archive.writestr(
-                    "forecast_chart.png",
-                    forecast_png
-                )
-
+                    zip_buffer,
+                    mode="w",
+                    compression=zipfile.ZIP_DEFLATED
+                ) as archive:
+        
+                    archive.writestr(
+                        "original_data.csv",
+                        raw_df.to_csv(index=False)
+                    )
+        
+                    archive.writestr(
+                        "current_data.csv",
+                        df.to_csv(index=False)
+                    )
+        
+                    if cleaned_df is not None:
+        
+                        archive.writestr(
+                            "cleaned_data.csv",
+                            cleaned_df.to_csv(index=False)
+                        )
+        
+                        archive.writestr(
+                            "cleaning_report.csv",
+                            cleaning_report.to_csv(index=False)
+                        )
+        
+                    if not numeric_df.empty:
+        
+                        archive.writestr(
+                            "numeric_summary.csv",
+                            numeric_df.describe().round(2).to_csv()
+                        )
+        
+                    if viz_png is not None:
+        
+                        archive.writestr(
+                            "visualization_chart.png",
+                            viz_png
+                        )
+        
+                    if viz_csv is not None:
+        
+                        archive.writestr(
+                            "visualization_data.csv",
+                            viz_csv
+                        )
+        
+                    if forecast_df is not None:
+        
+                        archive.writestr(
+                            "forecast_results.csv",
+                            forecast_df.to_csv(index=False)
+                        )
+        
+                    if forecast_png is not None:
+        
+                        archive.writestr(
+                            "forecast_chart.png",
+                            forecast_png
+                        )
+        
         st.download_button(
-            "⬇️ Download Complete Project ZIP",
-            data=zip_buffer.getvalue(),
-            file_name="complete_project_report.zip",
-            mime="application/zip",
-            key="report_zip"
-        )
-
+                    "⬇️ Download Complete Project ZIP",
+                    data=zip_buffer.getvalue(),
+                    file_name="complete_project_report.zip",
+                    mime="application/zip",
+                    key="report_zip"
+                )
+        
         st.success("Reports are ready!")
